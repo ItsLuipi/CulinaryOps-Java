@@ -14,6 +14,19 @@ import java.util.List;
 
 public class Recipe extends BaseEntity implements Costable {
 
+    public static final List<String> ALLOWED_YIELD_UNITS = List.of(
+            "porciones",
+            "unidades",
+            "piezas",
+            "tartas",
+            "bizcochos",
+            "cupcakes",
+            "galletas",
+            "docenas",
+            "cajas",
+            "bandejas"
+    );
+
     private String name;
     private String description;
     private double yieldQuantity;
@@ -49,7 +62,7 @@ public class Recipe extends BaseEntity implements Costable {
         this.name = validateName(name);
         this.description = defaultIfBlank(description, "");
         this.yieldQuantity = validatePositive(yieldQuantity, "El rendimiento debe ser mayor a 0.");
-        this.yieldUnit = defaultIfBlank(yieldUnit, "porciones");
+        this.yieldUnit = validateYieldUnit(yieldUnit);
         this.prepTimeMinutes = Math.max(0, prepTimeMinutes);
         this.instructions = defaultIfBlank(instructions, "");
         this.ingredients = copyIngredients(ingredients);
@@ -64,6 +77,20 @@ public class Recipe extends BaseEntity implements Costable {
 
     private static String defaultIfBlank(String value, String defaultValue) {
         return (value == null || value.isBlank()) ? defaultValue : value.trim();
+    }
+
+    public static String validateYieldUnit(String value) {
+        if (value == null || value.isBlank()) {
+            return ALLOWED_YIELD_UNITS.get(0);
+        }
+        String trimmed = value.trim();
+        for (String allowed : ALLOWED_YIELD_UNITS) {
+            if (allowed.equalsIgnoreCase(trimmed)) {
+                return allowed;
+            }
+        }
+        throw new IllegalArgumentException(
+                "Unidad de rendimiento inválida: '" + trimmed + "'. Selecciona una unidad permitida.");
     }
 
     private static double validatePositive(double value, String message) {
@@ -91,7 +118,7 @@ public class Recipe extends BaseEntity implements Costable {
         this.name = validateName(name);
         this.description = defaultIfBlank(description, "");
         this.yieldQuantity = validatePositive(yieldQuantity, "El rendimiento debe ser mayor a 0.");
-        this.yieldUnit = defaultIfBlank(yieldUnit, "porciones");
+        this.yieldUnit = validateYieldUnit(yieldUnit);
         this.prepTimeMinutes = Math.max(0, prepTimeMinutes);
         this.instructions = defaultIfBlank(instructions, "");
         this.ingredients = copyIngredients(ingredients);

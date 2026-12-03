@@ -198,6 +198,33 @@ public class ServiceBudget extends BaseEntity implements Costable {
     // MUTACIONES VALIDADAS Y ENCAPSULAMIENTO DE COLECCIONES
     // =========================================================================
 
+    public void updateDetails(
+            String clientName,
+            String eventName,
+            LocalDate eventDate,
+            List<BudgetItem> newItems,
+            OperationalCosts operationalCosts,
+            double profitMarginPercentage,
+            double taxPercentage,
+            String notes) {
+        setClientName(clientName);
+        setEventName(eventName);
+        this.eventDate = eventDate;
+        this.items.clear();
+        if (newItems != null) {
+            for (BudgetItem item : newItems) {
+                if (item != null) {
+                    this.items.add(item);
+                }
+            }
+        }
+        this.operationalCosts = operationalCosts != null ? operationalCosts : new OperationalCosts();
+        setProfitMarginPercentage(profitMarginPercentage);
+        setTaxPercentage(taxPercentage);
+        this.notes = notes != null ? notes.trim() : "";
+        markUpdated();
+    }
+
     public void addItem(BudgetItem item) {
         if (item == null) {
             throw new IllegalArgumentException("No se puede agregar un ítem nulo al presupuesto.");

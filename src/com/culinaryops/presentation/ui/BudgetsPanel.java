@@ -92,7 +92,7 @@ public class BudgetsPanel extends JPanel {
         title.setFont(CulinaryTheme.FONT_TITLE);
         title.setForeground(CulinaryTheme.TEXT_PRIMARY);
         JButton newBtn = CulinaryTheme.createPrimaryButton("+ Nuevo Presupuesto");
-        newBtn.addActionListener(e -> openNewBudgetDialog());
+        newBtn.addActionListener(e -> openBudgetDialog(null));
         header.add(title, BorderLayout.WEST);
         header.add(newBtn, BorderLayout.EAST);
 
@@ -134,12 +134,15 @@ public class BudgetsPanel extends JPanel {
         footer.setOpaque(false);
         JButton quoteBtn = CulinaryTheme.createPrimaryButton("Ver Ficha Cliente");
         quoteBtn.addActionListener(e -> openClientQuoteModal());
+        JButton editBtn = CulinaryTheme.createSecondaryButton("Editar Presupuesto");
+        editBtn.addActionListener(e -> editSelected());
         JButton statusBtn = CulinaryTheme.createSecondaryButton("Cambiar Estado");
         statusBtn.addActionListener(e -> changeSelectedStatus());
         JButton deleteBtn = CulinaryTheme.createSecondaryButton("Eliminar");
         deleteBtn.setForeground(CulinaryTheme.ALERT_RED);
         deleteBtn.addActionListener(e -> deleteSelected());
         footer.add(quoteBtn);
+        footer.add(editBtn);
         footer.add(statusBtn);
         footer.add(deleteBtn);
         add(footer, BorderLayout.SOUTH);
@@ -197,6 +200,14 @@ public class BudgetsPanel extends JPanel {
             return null;
         }
         return displayed.get(row);
+    }
+
+    private void editSelected() {
+        ServiceBudget b = getSelectedBudget();
+        if (b == null) {
+            return;
+        }
+        openBudgetDialog(b);
     }
 
     private void changeSelectedStatus() {
@@ -307,9 +318,10 @@ public class BudgetsPanel extends JPanel {
         dialog.setVisible(true);
     }
 
-    private void openNewBudgetDialog() {
+    private void openBudgetDialog(ServiceBudget editing) {
         Frame owner = (Frame) SwingUtilities.getWindowAncestor(this);
-        JDialog dialog = new JDialog(owner, "Nuevo Presupuesto Comercial", true);
+        String dialogTitle = editing == null ? "Nuevo Presupuesto Comercial" : "Editar Presupuesto Comercial";
+        JDialog dialog = new JDialog(owner, dialogTitle, true);
         CulinaryTheme.installEscapeClose(dialog);
         dialog.getContentPane().setBackground(CulinaryTheme.BG_CARD);
         dialog.setLayout(new BorderLayout(0, 8));
@@ -322,37 +334,53 @@ public class BudgetsPanel extends JPanel {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.anchor = GridBagConstraints.WEST;
 
-        JTextField clientField = createBorderedField("", 22);
+        OperationalCosts existingOps = editing != null ? editing.getOperationalCosts() : null;
+
+        JTextField clientField = createBorderedField(editing != null ? editing.getClientName() : "", 22);
         JLabel clientFeedback = createFeedbackLabel();
 
-        JTextField eventField = createBorderedField("Servicio de Pastelería", 16);
+        JTextField eventField = createBorderedField(
+                editing != null ? editing.getEventName() : "Servicio de Pastelería", 16);
         JLabel eventFeedback = createFeedbackLabel();
 
-        JTextField dateField = createBorderedField(LocalDate.now().plusDays(14).toString(), 13);
+        String initialDate = editing != null
+                ? (editing.getEventDate() == null ? "" : editing.getEventDate().toString())
+                : LocalDate.now().plusDays(14).toString();
+        JTextField dateField = createBorderedField(initialDate, 13);
         JLabel dateFeedback = createFeedbackLabel();
 
-        JTextField notesField = createBorderedField("", 22);
+        JTextField notesField = createBorderedField(
+                editing != null && editing.getNotes() != null ? editing.getNotes() : "", 22);
 
-        JTextField hoursField = createBorderedField("4.0", 12);
+        JTextField hoursField = createBorderedField(
+                existingOps != null ? formatPlainNumber(existingOps.getLaborHours()) : "4.0", 12);
         JLabel hoursFeedback = createFeedbackLabel();
 
-        JTextField rateField = createBorderedField("14.0", 12);
+        JTextField rateField = createBorderedField(
+                existingOps != null ? formatPlainNumber(existingOps.getHourlyRate()) : "14.0", 12);
         JLabel rateFeedback = createFeedbackLabel();
 
-        JTextField utilField = createBorderedField("8.0", 12);
+        JTextField utilField = createBorderedField(
+                existingOps != null ? formatPlainNumber(existingOps.getUtilitiesCost()) : "8.0", 12);
         JLabel utilFeedback = createFeedbackLabel();
 
-        JTextField equipField = createBorderedField("5.0", 12);
+        JTextField equipField = createBorderedField(
+                existingOps != null ? formatPlainNumber(existingOps.getEquipmentCost()) : "5.0", 12);
         JLabel equipFeedback = createFeedbackLabel();
 
-        JTextField packField = createBorderedField("12.0", 12);
+        JTextField packField = createBorderedField(
+                existingOps != null ? formatPlainNumber(existingOps.getPackagingDeliveryCost()) : "12.0", 12);
         JLabel packFeedback = createFeedbackLabel();
 
-        JTextField taxField = createBorderedField("0.0", 12);
+        JTextField taxField = createBorderedField(
+                editing != null ? formatPlainNumber(editing.getTaxPercentage()) : "0.0", 12);
         JLabel taxFeedback = createFeedbackLabel();
 
-        JSlider marginSlider = CulinaryTheme.createStyledSlider(0, 100, 30);
-        JLabel marginValLabel = new JLabel("30%");
+        int initialMargin = editing != null
+                ? (int) Math.max(0, Math.min(100, Math.round(editing.getProfitMarginPercentage())))
+                : 30;
+        JSlider marginSlider = CulinaryTheme.createStyledSlider(0, 100, initialMargin);
+        JLabel marginValLabel = new JLabel(initialMargin + "%");
         marginValLabel.setFont(CulinaryTheme.FONT_MONO_BOLD);
         JLabel marginFeedback = createFeedbackLabel();
 
@@ -393,7 +421,8 @@ public class BudgetsPanel extends JPanel {
         livePanel.setForeground(CulinaryTheme.ACCENT_APRICOT);
         JLabel validationLabel = new JLabel(" ");
         validationLabel.setFont(CulinaryTheme.FONT_SMALL);
-        JButton saveBtn = CulinaryTheme.createPrimaryButton("Guardar Presupuesto");
+        JButton saveBtn = CulinaryTheme.createPrimaryButton(
+                editing == null ? "Guardar Presupuesto" : "Guardar Cambios");
         dialog.getRootPane().setDefaultButton(saveBtn);
 
         Runnable[] recalcRef = new Runnable[1];
@@ -507,8 +536,8 @@ public class BudgetsPanel extends JPanel {
             saveBtn.setEnabled(allValid);
         };
 
-        Runnable addEmptyRow = () -> {
-            RecipeRow rr = new RecipeRow(allRecipes, () -> recalcRef[0].run(), toRemove -> {
+        java.util.function.BiConsumer<Recipe, String> addRow = (selectedRecipe, initialQty) -> {
+            RecipeRow rr = new RecipeRow(allRecipes, selectedRecipe, initialQty, () -> recalcRef[0].run(), toRemove -> {
                 if (recipeRows.size() > 1) {
                     recipeRows.remove(toRemove);
                     rowsContainer.remove(toRemove.panel);
@@ -523,7 +552,14 @@ public class BudgetsPanel extends JPanel {
             rowsContainer.repaint();
             recalcRef[0].run();
         };
-        addEmptyRow.run();
+        Runnable addEmptyRow = () -> addRow.accept(null, "1");
+        if (editing != null && !editing.getItems().isEmpty()) {
+            for (BudgetItem item : editing.getItems()) {
+                addRow.accept(item.getRecipe(), formatPlainNumber(item.getQuantity()));
+            }
+        } else {
+            addEmptyRow.run();
+        }
 
         DocListener dl = new DocListener(recalcRef[0]);
         clientField.getDocument().addDocumentListener(dl);
@@ -588,9 +624,15 @@ public class BudgetsPanel extends JPanel {
                 String dTxt = dateField.getText().trim();
                 LocalDate eventDate = dTxt.isEmpty() ? null : LocalDate.parse(dTxt);
 
-                budgetService.createBudget(
-                        clientField.getText(), eventField.getText(), eventDate,
-                        quantities, ops, marginSlider.getValue(), parseOrZero(taxField), notesField.getText());
+                if (editing == null) {
+                    budgetService.createBudget(
+                            clientField.getText(), eventField.getText(), eventDate,
+                            quantities, ops, marginSlider.getValue(), parseOrZero(taxField), notesField.getText());
+                } else {
+                    budgetService.updateBudget(
+                            editing.getId(), clientField.getText(), eventField.getText(), eventDate,
+                            quantities, ops, marginSlider.getValue(), parseOrZero(taxField), notesField.getText());
+                }
                 dialog.dispose();
                 refreshData();
                 onDataChanged.run();
@@ -747,6 +789,13 @@ public class BudgetsPanel extends JPanel {
         form.add(fb2, gbc);
     }
 
+    private static String formatPlainNumber(double value) {
+        if (value == Math.rint(value)) {
+            return String.format(Locale.US, "%.0f", value);
+        }
+        return String.format(Locale.US, "%.2f", value);
+    }
+
     private record RecipeChoice(Recipe recipe) {
         @Override
         public String toString() {
@@ -763,7 +812,8 @@ public class BudgetsPanel extends JPanel {
         final JTextField qtyField = new JTextField("1", 5);
         final JLabel statusLabel = new JLabel(" ");
 
-        RecipeRow(List<Recipe> recipes, Runnable onChange, java.util.function.Consumer<RecipeRow> onRemove) {
+        RecipeRow(List<Recipe> recipes, Recipe preselected, String initialQty,
+                  Runnable onChange, java.util.function.Consumer<RecipeRow> onRemove) {
             panel.setBackground(CulinaryTheme.BG_CARD);
             panel.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createMatteBorder(0, 0, 1, 0, CulinaryTheme.BORDER_FLOUR),
@@ -771,8 +821,17 @@ public class BudgetsPanel extends JPanel {
 
             combo.setPreferredSize(new Dimension(350, 30));
             combo.addItem(new RecipeChoice(null));
-            for (Recipe r : recipes) {
+            int selectIdx = 0;
+            for (int i = 0; i < recipes.size(); i++) {
+                Recipe r = recipes.get(i);
                 combo.addItem(new RecipeChoice(r));
+                if (preselected != null && r.getId().equals(preselected.getId())) {
+                    selectIdx = i + 1;
+                }
+            }
+            combo.setSelectedIndex(selectIdx);
+            if (initialQty != null && !initialQty.isEmpty()) {
+                qtyField.setText(initialQty);
             }
             qtyField.setBorder(CulinaryTheme.fieldBorder());
             qtyField.setPreferredSize(new Dimension(70, 30));

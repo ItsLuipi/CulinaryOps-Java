@@ -306,30 +306,55 @@ public class IngredientsPanel extends JPanel {
             String unitSym = selectedUnit != null ? selectedUnit.getSymbol() : "gr";
 
             String priceTxt = priceField.getText().trim();
-            boolean validPrice = InputRegexValidator.isValidPositiveDecimal(priceTxt);
+            boolean validPrice = false;
             if (priceTxt.isEmpty()) {
                 priceFeedback.setText("Campo obligatorio (ej. 3.20 por paquete/lote).");
                 priceFeedback.setForeground(CulinaryTheme.TEXT_SECONDARY);
-            } else if (!validPrice) {
+                priceField.setBorder(CulinaryTheme.fieldBorder());
+            } else if (!InputRegexValidator.isValidPositiveDecimal(priceTxt)) {
                 priceFeedback.setText("⚠ Precio inválido. Usa decimal positivo hasta 4 decimales (ej. 3.20).");
                 priceFeedback.setForeground(CulinaryTheme.ALERT_RED);
+                priceField.setBorder(errorFieldBorder());
             } else {
-                priceFeedback.setText("✓ Precio de compra válido");
-                priceFeedback.setForeground(CulinaryTheme.OK_GREEN);
+                double parsedPrice = Double.parseDouble(priceTxt);
+                if (!Double.isFinite(parsedPrice) || parsedPrice > Ingredient.MAX_PURCHASE_PRICE) {
+                    priceFeedback.setText("⚠ Precio fuera de rango realista (máx. $10,000.00 USD).");
+                    priceFeedback.setForeground(CulinaryTheme.ALERT_RED);
+                    priceField.setBorder(errorFieldBorder());
+                } else {
+                    priceFeedback.setText("✓ Precio de compra válido");
+                    priceFeedback.setForeground(CulinaryTheme.OK_GREEN);
+                    priceField.setBorder(CulinaryTheme.fieldBorder());
+                    validPrice = true;
+                }
             }
 
             String purchaseQtyTxt = purchaseQtyField.getText().trim();
-            boolean validPurchaseQty = InputRegexValidator.isValidPositiveDecimal(purchaseQtyTxt)
-                    && Double.parseDouble(purchaseQtyTxt) > 0;
+            boolean validPurchaseQty = false;
             if (purchaseQtyTxt.isEmpty()) {
                 purchaseQtyFeedback.setText("Campo obligatorio (ej. 1000 para 1 kg, 500, 1).");
                 purchaseQtyFeedback.setForeground(CulinaryTheme.TEXT_SECONDARY);
-            } else if (!validPurchaseQty) {
+                purchaseQtyField.setBorder(CulinaryTheme.fieldBorder());
+            } else if (!InputRegexValidator.isValidPositiveDecimal(purchaseQtyTxt)) {
                 purchaseQtyFeedback.setText("⚠ Presentación inválida. Usa número positivo > 0 (ej. 1000).");
                 purchaseQtyFeedback.setForeground(CulinaryTheme.ALERT_RED);
+                purchaseQtyField.setBorder(errorFieldBorder());
             } else {
-                purchaseQtyFeedback.setText("✓ Presentación válida (" + purchaseQtyTxt + " " + unitSym + ")");
-                purchaseQtyFeedback.setForeground(CulinaryTheme.OK_GREEN);
+                double parsedQty = Double.parseDouble(purchaseQtyTxt);
+                if (!Double.isFinite(parsedQty) || parsedQty <= 0) {
+                    purchaseQtyFeedback.setText("⚠ Presentación inválida. Debe ser mayor a 0 (ej. 1000).");
+                    purchaseQtyFeedback.setForeground(CulinaryTheme.ALERT_RED);
+                    purchaseQtyField.setBorder(errorFieldBorder());
+                } else if (parsedQty > Ingredient.MAX_PURCHASE_QUANTITY) {
+                    purchaseQtyFeedback.setText("⚠ Presentación fuera de rango realista (máx. 1,000,000).");
+                    purchaseQtyFeedback.setForeground(CulinaryTheme.ALERT_RED);
+                    purchaseQtyField.setBorder(errorFieldBorder());
+                } else {
+                    purchaseQtyFeedback.setText("✓ Presentación válida (" + purchaseQtyTxt + " " + unitSym + ")");
+                    purchaseQtyFeedback.setForeground(CulinaryTheme.OK_GREEN);
+                    purchaseQtyField.setBorder(CulinaryTheme.fieldBorder());
+                    validPurchaseQty = true;
+                }
             }
 
             boolean unitChangedWithStock = editing != null
@@ -378,16 +403,25 @@ public class IngredientsPanel extends JPanel {
             boolean validDate = true;
             if (perishable) {
                 String dateTxt = expDateField.getText().trim();
+                int currentYear = LocalDate.now().getYear();
                 if (dateTxt.isEmpty()) {
                     expDateFeedback.setText("Opcional (formato YYYY-MM-DD, o asígnala luego en Inventario).");
                     expDateFeedback.setForeground(CulinaryTheme.TEXT_SECONDARY);
+                    expDateField.setBorder(CulinaryTheme.fieldBorder());
                 } else if (!isValidCalendarIsoDate(dateTxt)) {
-                    expDateFeedback.setText("⚠ Fecha inválida. Usa formato YYYY-MM-DD (ej. 2026-12-01).");
+                    expDateFeedback.setText("⚠ Fecha inválida. Usa formato YYYY-MM-DD (ej. " + currentYear + "-12-01).");
                     expDateFeedback.setForeground(CulinaryTheme.ALERT_RED);
+                    expDateField.setBorder(errorFieldBorder());
+                    validDate = false;
+                } else if (LocalDate.parse(dateTxt).getYear() < currentYear) {
+                    expDateFeedback.setText("⚠ El año de vencimiento no puede ser menor al actual (" + currentYear + ").");
+                    expDateFeedback.setForeground(CulinaryTheme.ALERT_RED);
+                    expDateField.setBorder(errorFieldBorder());
                     validDate = false;
                 } else {
                     expDateFeedback.setText("✓ Fecha válida");
                     expDateFeedback.setForeground(CulinaryTheme.OK_GREEN);
+                    expDateField.setBorder(CulinaryTheme.fieldBorder());
                 }
             }
 
@@ -518,6 +552,12 @@ public class IngredientsPanel extends JPanel {
         dialog.pack();
         dialog.setLocationRelativeTo(owner);
         dialog.setVisible(true);
+    }
+
+    private static javax.swing.border.Border errorFieldBorder() {
+        return BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(CulinaryTheme.ALERT_RED, 1),
+                BorderFactory.createEmptyBorder(6, 8, 6, 8));
     }
 
     private static String formatPlainNumber(double value) {

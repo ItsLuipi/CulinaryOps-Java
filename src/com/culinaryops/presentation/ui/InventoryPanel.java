@@ -303,12 +303,19 @@ public class InventoryPanel extends JPanel {
             boolean dateOk = true;
             if (perishable) {
                 String dateTxt = dateField.getText().trim();
+                int currentYear = LocalDate.now().getYear();
                 if (dateTxt.isEmpty()) {
                     setFieldBorderState(dateField, dateFeedback,
                             "Opcional (formato YYYY-MM-DD).", CulinaryTheme.TEXT_SECONDARY, false);
                 } else if (!isValidCalendarIsoDate(dateTxt)) {
                     setFieldBorderState(dateField, dateFeedback,
-                            "⚠ Fecha inválida. Usa YYYY-MM-DD (ej. 2026-12-15).", CulinaryTheme.ALERT_RED, true);
+                            "⚠ Fecha inválida. Usa YYYY-MM-DD (ej. " + currentYear + "-12-15).",
+                            CulinaryTheme.ALERT_RED, true);
+                    dateOk = false;
+                } else if (LocalDate.parse(dateTxt).getYear() < currentYear) {
+                    setFieldBorderState(dateField, dateFeedback,
+                            "⚠ El año de vencimiento no puede ser menor al actual (" + currentYear + ").",
+                            CulinaryTheme.ALERT_RED, true);
                     dateOk = false;
                 } else {
                     setFieldBorderState(dateField, dateFeedback,

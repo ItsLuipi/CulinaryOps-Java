@@ -88,6 +88,40 @@ public class BudgetService {
     }
 
     /**
+     * Modifica los datos comerciales, costos operativos, porcentajes y recetas de un presupuesto existente.
+     *
+     * @param budgetId               ID del presupuesto a actualizar.
+     * @param clientName             Nombre del cliente.
+     * @param eventName              Nombre del evento.
+     * @param eventDate              Fecha del evento.
+     * @param recipeQuantities       Mapa de {@code recipeId -> cantidad de tandas}.
+     * @param operationalCosts       Costos operativos del servicio.
+     * @param profitMarginPercentage Margen de utilidad (%).
+     * @param taxPercentage          Impuestos (%).
+     * @param notes                  Notas comerciales.
+     * @return Presupuesto actualizado y persistido.
+     * @throws EntityNotFoundException si el presupuesto o alguna receta no existen.
+     */
+    public ServiceBudget updateBudget(String budgetId, String clientName, String eventName, LocalDate eventDate,
+                                      Map<String, Double> recipeQuantities, OperationalCosts operationalCosts,
+                                      double profitMarginPercentage, double taxPercentage, String notes) {
+        ServiceBudget existing = getBudgetById(budgetId);
+        List<BudgetItem> items = new ArrayList<>();
+        if (recipeQuantities != null) {
+            for (Map.Entry<String, Double> entry : recipeQuantities.entrySet()) {
+                Recipe recipe = recipeRepository.findById(entry.getKey())
+                        .orElseThrow(() -> new EntityNotFoundException("Receta no encontrada con ID: " + entry.getKey()));
+                items.add(new BudgetItem(recipe, entry.getValue()));
+            }
+        }
+        existing.updateDetails(
+                clientName, eventName, eventDate, items, operationalCosts,
+                profitMarginPercentage, taxPercentage, notes
+        );
+        return budgetRepository.save(existing);
+    }
+
+    /**
      * Agrega una nueva receta con su multiplicador de tandas a un presupuesto existente.
      *
      * @param budgetId ID del presupuesto.

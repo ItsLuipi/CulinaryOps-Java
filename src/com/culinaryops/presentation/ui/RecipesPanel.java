@@ -288,10 +288,11 @@ public class RecipesPanel extends JPanel {
         JLabel yieldFeedback = new JLabel(" ");
         yieldFeedback.setFont(CulinaryTheme.FONT_SMALL);
 
-        JTextField yieldUnitField = new JTextField(editing == null ? "porciones" : editing.getYieldUnit(), 12);
-        yieldUnitField.setBorder(CulinaryTheme.fieldBorder());
-        JLabel yieldUnitFeedback = new JLabel(" ");
-        yieldUnitFeedback.setFont(CulinaryTheme.FONT_SMALL);
+        JComboBox<String> yieldUnitBox = new JComboBox<>(
+                Recipe.ALLOWED_YIELD_UNITS.toArray(new String[0]));
+        if (editing != null) {
+            yieldUnitBox.setSelectedItem(editing.getYieldUnit());
+        }
 
         JTextField prepMinField = new JTextField(editing == null ? "45" : String.valueOf(editing.getPrepTimeMinutes()), 6);
         prepMinField.setBorder(CulinaryTheme.fieldBorder());
@@ -312,8 +313,7 @@ public class RecipesPanel extends JPanel {
         addRow(form, gbc, row++, "Descripción:", descField);
         addRow(form, gbc, row++, "Rendimiento *:", yieldQtyField);
         addFeedbackRow(form, gbc, row++, yieldFeedback);
-        addRow(form, gbc, row++, "Unidad Rendimiento:", yieldUnitField);
-        addFeedbackRow(form, gbc, row++, yieldUnitFeedback);
+        addRow(form, gbc, row++, "Unidad Rendimiento *:", yieldUnitBox);
         addRow(form, gbc, row++, "Prep (Minutos):", prepMinField);
         addFeedbackRow(form, gbc, row++, prepFeedback);
         addRow(form, gbc, row++, "Preparación:", instrScroll);
@@ -387,20 +387,12 @@ public class RecipesPanel extends JPanel {
                 validYield = true;
             }
 
-            // 3. Feedback Unidad de Rendimiento
-            String yUnitTxt = yieldUnitField.getText().trim();
-            boolean validYieldUnit = true;
-            if (yUnitTxt.isEmpty()) {
-                yieldUnitFeedback.setText("Opcional (si se deja vacío se usará 'porciones').");
-                yieldUnitFeedback.setForeground(CulinaryTheme.TEXT_SECONDARY);
-            } else if (!InputRegexValidator.isValidName(yUnitTxt)) {
-                yieldUnitFeedback.setText("⚠ Unidad inválida (mín. 2 caracteres válidos, ej. porciones).");
-                yieldUnitFeedback.setForeground(CulinaryTheme.ALERT_RED);
-                validYieldUnit = false;
-            } else {
-                yieldUnitFeedback.setText("✓ Unidad: " + yUnitTxt);
-                yieldUnitFeedback.setForeground(CulinaryTheme.OK_GREEN);
+            // 3. Unidad de Rendimiento (lista validada)
+            String yUnitTxt = (String) yieldUnitBox.getSelectedItem();
+            if (yUnitTxt == null || yUnitTxt.isBlank()) {
+                yUnitTxt = Recipe.ALLOWED_YIELD_UNITS.get(0);
             }
+            boolean validYieldUnit = true;
 
             // 4. Validar Prep (Minutos)
             String prepTxt = prepMinField.getText().trim();
@@ -525,7 +517,7 @@ public class RecipesPanel extends JPanel {
 
         nameField.getDocument().addDocumentListener(new DocListener(recalcRef[0]));
         yieldQtyField.getDocument().addDocumentListener(new DocListener(recalcRef[0]));
-        yieldUnitField.getDocument().addDocumentListener(new DocListener(recalcRef[0]));
+        yieldUnitBox.addActionListener(e -> recalcRef[0].run());
         prepMinField.getDocument().addDocumentListener(new DocListener(recalcRef[0]));
 
         JPanel ingSection = new JPanel(new BorderLayout(0, 6));
@@ -579,12 +571,13 @@ public class RecipesPanel extends JPanel {
                 int prep = prepTxt.isEmpty() ? 0 : Integer.parseInt(prepTxt);
                 double yQty = Double.parseDouble(yieldQtyField.getText().trim());
 
+                String selectedYieldUnit = (String) yieldUnitBox.getSelectedItem();
                 if (editing == null) {
                     recipeService.createRecipe(nameField.getText(), descField.getText(),
-                            yQty, yieldUnitField.getText(), prep, instrArea.getText(), built);
+                            yQty, selectedYieldUnit, prep, instrArea.getText(), built);
                 } else {
                     recipeService.updateRecipe(editing.getId(), nameField.getText(), descField.getText(),
-                            yQty, yieldUnitField.getText(), prep, instrArea.getText(), built);
+                            yQty, selectedYieldUnit, prep, instrArea.getText(), built);
                 }
                 dialog.dispose();
                 refreshData();

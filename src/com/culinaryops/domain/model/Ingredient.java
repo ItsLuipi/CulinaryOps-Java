@@ -15,6 +15,9 @@ import java.time.temporal.ChronoUnit;
 
 public class Ingredient extends BaseEntity {
 
+    public static final double MAX_PURCHASE_PRICE = 10_000.0;
+    public static final double MAX_PURCHASE_QUANTITY = 1_000_000.0;
+
     private String name;
     private String category;
     private UnitType unit;
@@ -83,13 +86,13 @@ public class Ingredient extends BaseEntity {
         this.name = validateName(name);
         this.category = normalizeCategory(category);
         this.unit = validateUnit(unit);
-        this.purchasePrice = validateNonNegative(purchasePrice, "El precio no puede ser menor a 0.");
+        this.purchasePrice = validatePurchasePrice(purchasePrice);
         this.purchaseQuantity = validatePositiveQuantity(purchaseQuantity);
         this.unitPrice = this.purchasePrice / this.purchaseQuantity;
         this.stockQuantity = validateNonNegative(stockQuantity, "La cantidad en el inventario no puede ser menor a 0.");
         this.wastePercentage = validateWastePercentage(wastePercentage);
         this.isPerishable = isPerishable;
-        this.expirationDate = isPerishable ? expirationDate : null;
+        this.expirationDate = isPerishable ? validateExpirationDate(expirationDate) : null;
     }
 
     private static String validateName(String name) {
@@ -111,17 +114,40 @@ public class Ingredient extends BaseEntity {
     }
 
     private static double validateNonNegative(double value, String message) {
-        if (value < 0) {
+        if (Double.isNaN(value) || Double.isInfinite(value) || value < 0) {
             throw new IllegalArgumentException(message);
         }
         return value;
     }
 
-    private static double validatePositiveQuantity(double value) {
-        if (value <= 0) {
-            throw new IllegalArgumentException("La cantidad por compra debe ser mayor a 0.");
+    private static double validatePurchasePrice(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value) || value < 0) {
+            throw new IllegalArgumentException("El precio no puede ser menor a 0.");
+        }
+        if (value > MAX_PURCHASE_PRICE) {
+            throw new IllegalArgumentException(
+                    "El precio de compra no puede superar $" + (int) MAX_PURCHASE_PRICE + " USD.");
         }
         return value;
+    }
+
+    private static double validatePositiveQuantity(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value) || value <= 0) {
+            throw new IllegalArgumentException("La cantidad por compra debe ser mayor a 0.");
+        }
+        if (value > MAX_PURCHASE_QUANTITY) {
+            throw new IllegalArgumentException(
+                    "La presentación por compra no puede superar " + (long) MAX_PURCHASE_QUANTITY + ".");
+        }
+        return value;
+    }
+
+    private static LocalDate validateExpirationDate(LocalDate date) {
+        if (date != null && date.getYear() < LocalDate.now().getYear()) {
+            throw new IllegalArgumentException(
+                    "La fecha de vencimiento no puede ser menor al año actual (" + LocalDate.now().getYear() + ").");
+        }
+        return date;
     }
 
     private static double validateWastePercentage(double wastePercentage) {
@@ -196,7 +222,7 @@ public class Ingredient extends BaseEntity {
             this.stockQuantity = 0.0; // Evita multiplicar stock antiguo (ej. gramos) como la nueva unidad
         }
         this.unit = nextUnit;
-        this.purchasePrice = validateNonNegative(purchasePrice, "El precio no puede ser menor a 0.");
+        this.purchasePrice = validatePurchasePrice(purchasePrice);
         this.purchaseQuantity = validatePositiveQuantity(purchaseQuantity);
         this.unitPrice = this.purchasePrice / this.purchaseQuantity;
         this.wastePercentage = validateWastePercentage(wastePercentage);
@@ -222,7 +248,10 @@ public class Ingredient extends BaseEntity {
         }
         validateNonNegative(quantity, "La cantidad del movimiento no puede ser negativa.");
         if (updatedUnitPrice != null) {
-            validateNonNegative(updatedUnitPrice, "El precio no puede ser menor a 0.");
+            validatePurchasePrice(updatedUnitPrice);
+        }
+        if (this.isPerishable && newExpirationDate != null) {
+            validateExpirationDate(newExpirationDate);
         }
 
         double nextStock = switch (mode) {
